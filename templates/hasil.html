@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block title %}Hasil & Ranking{% endblock %}
+{% block page_title %}Hasil & Ranking SAW{% endblock %}
+{% block page_sub %}Hasil perhitungan metode Simple Additive Weighting{% endblock %}
+
+{% block header_actions %}
+<a href="/" onclick="event.preventDefault(); runHitung();" class="btn-primary flex items-center gap-2">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+  Hitung Ulang
+</a>
+{% endblock %}
+
+{% block content %}
+{% if hasil %}
+<!-- Podium Top 3 -->
+<div class="podium-section mb-8">
+  {% set top3 = hasil[:3] %}
+  <div class="podium-wrap">
+    <!-- 2nd -->
+    {% if top3|length >= 2 %}
+    <div class="podium-card podium-2">
+      <div class="podium-medal silver">2</div>
+      <div class="podium-name">{{ top3[1].alternatif.nama }}</div>
+      <div class="podium-school">{{ top3[1].alternatif.asal_sekolah or '—' }}</div>
+      <div class="podium-score">{{ "%.4f"|format(top3[1].skor) }}</div>
+      <div class="podium-bar h-20 bg-stone-600"></div>
+    </div>
+    {% endif %}
+    <!-- 1st -->
+    {% if top3|length >= 1 %}
+    <div class="podium-card podium-1">
+      <div class="podium-crown">👑</div>
+      <div class="podium-medal gold">1</div>
+      <div class="podium-name">{{ top3[0].alternatif.nama }}</div>
+      <div class="podium-school">{{ top3[0].alternatif.asal_sekolah or '—' }}</div>
+      <div class="podium-score gold-text">{{ "%.4f"|format(top3[0].skor) }}</div>
+      <div class="podium-bar h-28 bg-amber-500/40"></div>
+    </div>
+    {% endif %}
+    <!-- 3rd -->
+    {% if top3|length >= 3 %}
+    <div class="podium-card podium-3">
+      <div class="podium-medal bronze">3</div>
+      <div class="podium-name">{{ top3[2].alternatif.nama }}</div>
+      <div class="podium-school">{{ top3[2].alternatif.asal_sekolah or '—' }}</div>
+      <div class="podium-score">{{ "%.4f"|format(top3[2].skor) }}</div>
+      <div class="podium-bar h-14 bg-orange-800/40"></div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Full Table -->
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Tabel Hasil Lengkap</h2>
+    <div class="flex gap-3 text-xs">
+      <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span> Diterima</span>
+      <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-stone-600 inline-block"></span> Tidak Diterima</span>
+    </div>
+  </div>
+  <div class="overflow-x-auto mt-5">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Rank</th>
+          <th>Nama</th>
+          <th>Asal Sekolah</th>
+          {% for k in kriteria %}
+          <th>{{ k.kode }}<br><span class="text-stone-500 font-normal text-xs">{{ "%.0f"|format(k.bobot * 100) }}%</span></th>
+          {% endfor %}
+          <th>Skor SAW</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for h in hasil %}
+        <tr class="{% if h.diterima %}row-accepted{% endif %}">
+          <td>
+            <span class="rank-badge {% if h.ranking == 1 %}rank-gold{% elif h.ranking == 2 %}rank-silver{% elif h.ranking == 3 %}rank-bronze{% endif %}">
+              {{ h.ranking }}
+            </span>
+          </td>
+          <td class="font-semibold">{{ h.alternatif.nama }}</td>
+          <td class="text-stone-400 text-sm">{{ h.alternatif.asal_sekolah or '—' }}</td>
+          {% for k in kriteria %}
+          {% set nilai_obj = h.alternatif.nilai | selectattr("kriteria_id", "equalto", k.id) | first %}
+          <td class="text-center">
+            {% if nilai_obj %}
+            <span class="nilai-chip">{{ nilai_obj.nilai }}</span>
+            {% else %}
+            <span class="text-stone-600">—</span>
+            {% endif %}
+          </td>
+          {% endfor %}
+          <td class="text-center">
+            <span class="skor-chip {% if h.diterima %}skor-accepted{% endif %}">{{ "%.4f"|format(h.skor) }}</span>
+          </td>
+          <td>
+            {% if h.diterima %}
+            <span class="status-chip status-accepted">✓ Diterima</span>
+            {% else %}
+            <span class="status-chip status-rejected">✗ Tidak Diterima</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Info Perhitungan -->
+<div class="card mt-6">
+  <div class="card-header">
+    <h2 class="card-title">Langkah Perhitungan SAW</h2>
+  </div>
+  <div class="mt-4 grid grid-cols-4 gap-4">
+    <div class="step-box">
+      <div class="step-num">1</div>
+      <div class="step-title">Matriks Keputusan</div>
+      <div class="step-desc">Susun nilai setiap alternatif terhadap setiap kriteria dalam matriks X.</div>
+    </div>
+    <div class="step-box">
+      <div class="step-num">2</div>
+      <div class="step-title">Normalisasi</div>
+      <div class="step-desc">Hitung r<sub>ij</sub> = x<sub>ij</sub>/max(x<sub>ij</sub>) untuk Benefit, atau min(x<sub>ij</sub>)/x<sub>ij</sub> untuk Cost.</div>
+    </div>
+    <div class="step-box">
+      <div class="step-num">3</div>
+      <div class="step-title">Pembobotan</div>
+      <div class="step-desc">Kalikan setiap nilai normalisasi dengan bobot kriteria yang telah ditentukan.</div>
+    </div>
+    <div class="step-box">
+      <div class="step-num">4</div>
+      <div class="step-title">Ranking</div>
+      <div class="step-desc">Jumlahkan semua nilai untuk tiap alternatif. Skor tertinggi = ranking terbaik.</div>
+    </div>
+  </div>
+</div>
+
+{% else %}
+<div class="card">
+  <div class="empty-state py-16">
+    <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="mx-auto mb-4 text-stone-600"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+    <p class="text-stone-400 text-base font-semibold">Belum ada hasil perhitungan</p>
+    <p class="text-stone-600 text-sm mt-1">Pastikan data kriteria dan alternatif sudah lengkap.</p>
+    <button onclick="runHitung()" class="btn-primary mt-5">Hitung Sekarang</button>
+  </div>
+</div>
+{% endif %}
+
+<script>
+async function runHitung() {
+  const { isConfirmed } = await Swal.fire({
+    title: 'Hitung Ulang SAW?',
+    text: 'Hasil lama akan digantikan dengan perhitungan baru.',
+    icon: 'question', showCancelButton: true,
+    confirmButtonText: 'Ya, Hitung!', cancelButtonText: 'Batal',
+    background: '#1c1917', color: '#e7e5e4', confirmButtonColor: '#f59e0b'
+  });
+  if (!isConfirmed) return;
+
+  Swal.fire({ title: 'Menghitung...', allowOutsideClick: false, background: '#1c1917', color: '#e7e5e4', didOpen: () => Swal.showLoading() });
+  const res = await fetch('/hitung', { method: 'POST' });
+  const data = await res.json();
+  if (data.success) {
+    await Swal.fire({ title: 'Selesai!', text: `${data.hasil.length} alternatif diranking.`, icon: 'success', background: '#1c1917', color: '#e7e5e4', confirmButtonColor: '#f59e0b' });
+    location.reload();
+  } else {
+    Swal.fire({ title: 'Gagal!', text: data.message, icon: 'error', background: '#1c1917', color: '#e7e5e4' });
+  }
+}
+</script>
+{% endblock %}
