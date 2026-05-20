@@ -47,11 +47,13 @@ def index():
     total_kriteria = Kriteria.query.count()
     hasil = HasilSAW.query.order_by(HasilSAW.ranking).limit(5).all()
     diterima = HasilSAW.query.filter_by(diterima=True).count()
+    last_calculated = HasilSAW.query.order_by(HasilSAW.created_at.desc()).first()
     return render_template('index.html',
         total_alternatif=total_alternatif,
         total_kriteria=total_kriteria,
         top_hasil=hasil,
-        total_diterima=diterima
+        total_diterima=diterima,
+        last_calculated=last_calculated
     )
 
 @app.route('/kriteria')
