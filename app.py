@@ -148,6 +148,7 @@ def hitung():
     if not alternatif_list or not kriteria_list:
         return jsonify({'success': False, 'message': 'Data tidak lengkap'})
 
+    # Tahap 1: Membangun Matriks Keputusan
     matrix = {}
     for a in alternatif_list:
         matrix[a.id] = {}
@@ -155,6 +156,7 @@ def hitung():
             n = Nilai.query.filter_by(alternatif_id=a.id, kriteria_id=k.id).first()
             matrix[a.id][k.id] = n.nilai if n else 0
 
+    # Tahap 2: Normalisasi
     normalized = {}
     for a in alternatif_list:
         normalized[a.id] = {}
@@ -170,15 +172,18 @@ def hitung():
             for a in alternatif_list:
                 normalized[a.id][k.id] = min_val / matrix[a.id][k.id] if matrix[a.id][k.id] != 0 else 0
 
+    # Tahap 3: Hitung Skor SAW
     scores = {}
     for a in alternatif_list:
         skor = sum(normalized[a.id][k.id] * k.bobot for k in kriteria_list)
         scores[a.id] = round(skor, 4)
 
+    # Tahap 4: Ranking
     sorted_scores = sorted(scores.items(), key=lambda x: x[1], reverse=True)
 
     HasilSAW.query.delete()
 
+    # Tahap 5: Simpan dan Tampilkan Hasil
     hasil_list = []
     for rank, (alt_id, skor) in enumerate(sorted_scores, 1):
         diterima = rank <= 3
