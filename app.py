@@ -1,6 +1,6 @@
 from flask import Flask, render_template, request, jsonify
 from flask_sqlalchemy import SQLAlchemy
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 app = Flask(__name__)
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///spk.db'
@@ -8,6 +8,7 @@ app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['SECRET_KEY'] = 'spk-saw-secret-2024'
 
 db = SQLAlchemy(app)
+WIB = timezone(timedelta(hours=7))
 
 # ─── MODELS ───────────────────────────────────────────────
 class Kriteria(db.Model):
@@ -21,7 +22,7 @@ class Alternatif(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     nama = db.Column(db.String(100), nullable=False)
     asal_sekolah = db.Column(db.String(100))
-    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(WIB))
     nilai = db.relationship('Nilai', backref='alternatif', cascade='all, delete-orphan')
 
 class Nilai(db.Model):
@@ -37,7 +38,7 @@ class HasilSAW(db.Model):
     skor = db.Column(db.Float, nullable=False)
     ranking = db.Column(db.Integer, nullable=False)
     diterima = db.Column(db.Boolean, default=False)
-    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(WIB))
     alternatif = db.relationship('Alternatif')
 
 # ─── ROUTES ───────────────────────────────────────────────
