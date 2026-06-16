@@ -1,6 +1,8 @@
-from flask import Flask, render_template, request, jsonify
+from flask import Flask, render_template, request, jsonify, redirect, url_for
 from flask_sqlalchemy import SQLAlchemy
-from datetime import datetime, timezone
+from flask_login import LoginManager, UserMixin, login_user, logout_user, login_required, current_user
+from werkzeug.security import generate_password_hash, check_password_hash
+from datetime import datetime, timezone, timedelta
 
 app = Flask(__name__)
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///spk.db'
@@ -8,6 +10,26 @@ app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['SECRET_KEY'] = 'spk-saw-secret-2024'
 
 db = SQLAlchemy(app)
+
+WIB = timezone(timedelta(hours=7))
+
+# ─── LOGIN ───────────────────────────────────────────────
+login_manager = LoginManager(app)
+login_manager.login_view = 'login'
+login_manager.login_message = 'Silakan login terlebih dahulu.'
+
+ADMIN_USERNAME = 'admin'
+ADMIN_PASSWORD_HASH = generate_password_hash('admin123')
+
+class AdminUser(UserMixin):
+    def __init__(self):
+        self.id = 'admin'
+
+@login_manager.user_loader
+def load_user(user_id):
+    if user_id == 'admin':
+        return AdminUser()
+    return None
 
 # ─── MODELS ───────────────────────────────────────────────
 class Kriteria(db.Model):
@@ -21,7 +43,7 @@ class Alternatif(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     nama = db.Column(db.String(100), nullable=False)
     asal_sekolah = db.Column(db.String(100))
-    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(WIB))
     nilai = db.relationship('Nilai', backref='alternatif', cascade='all, delete-orphan')
 
 class Nilai(db.Model):
@@ -37,11 +59,32 @@ class HasilSAW(db.Model):
     skor = db.Column(db.Float, nullable=False)
     ranking = db.Column(db.Integer, nullable=False)
     diterima = db.Column(db.Boolean, default=False)
-    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(WIB))
     alternatif = db.relationship('Alternatif')
 
 # ─── ROUTES ───────────────────────────────────────────────
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    if current_user.is_authenticated:
+        return redirect(url_for('index'))
+    if request.method == 'POST':
+        username = request.form.get('username')
+        password = request.form.get('password')
+        if username == ADMIN_USERNAME and check_password_hash(ADMIN_PASSWORD_HASH, password):
+            login_user(AdminUser())
+            return redirect(url_for('index'))
+        else:
+            return render_template('login.html', error='Username atau password salah!')
+    return render_template('login.html', error=None)
+
+@app.route('/logout')
+@login_required
+def logout():
+    logout_user()
+    return redirect(url_for('login'))
+
 @app.route('/')
+@login_required
 def index():
     total_alternatif = Alternatif.query.count()
     total_kriteria = Kriteria.query.count()
@@ -57,12 +100,14 @@ def index():
     )
 
 @app.route('/kriteria')
+@login_required
 def kriteria():
     data = Kriteria.query.all()
     total_bobot = sum(k.bobot for k in data)
     return render_template('kriteria.html', kriteria=data, total_bobot=total_bobot)
 
 @app.route('/kriteria/add', methods=['POST'])
+@login_required
 def add_kriteria():
     data = request.get_json()
     k = Kriteria(
@@ -76,6 +121,7 @@ def add_kriteria():
     return jsonify({'success': True, 'id': k.id})
 
 @app.route('/kriteria/edit/<int:id>', methods=['PUT'])
+@login_required
 def edit_kriteria(id):
     k = Kriteria.query.get_or_404(id)
     data = request.get_json()
@@ -87,6 +133,7 @@ def edit_kriteria(id):
     return jsonify({'success': True})
 
 @app.route('/kriteria/delete/<int:id>', methods=['DELETE'])
+@login_required
 def delete_kriteria(id):
     k = Kriteria.query.get_or_404(id)
     db.session.delete(k)
@@ -94,12 +141,14 @@ def delete_kriteria(id):
     return jsonify({'success': True})
 
 @app.route('/alternatif')
+@login_required
 def alternatif():
     data = Alternatif.query.order_by(Alternatif.created_at.desc()).all()
     kriteria = Kriteria.query.all()
     return render_template('alternatif.html', alternatif=data, kriteria=kriteria)
 
 @app.route('/alternatif/add', methods=['POST'])
+@login_required
 def add_alternatif():
     data = request.get_json()
     a = Alternatif(nama=data['nama'], asal_sekolah=data.get('asal_sekolah', ''))
@@ -112,6 +161,7 @@ def add_alternatif():
     return jsonify({'success': True, 'id': a.id})
 
 @app.route('/alternatif/delete/<int:id>', methods=['DELETE'])
+@login_required
 def delete_alternatif(id):
     a = Alternatif.query.get_or_404(id)
     db.session.delete(a)
@@ -119,6 +169,7 @@ def delete_alternatif(id):
     return jsonify({'success': True})
 
 @app.route('/alternatif/get/<int:id>')
+@login_required
 def get_alternatif(id):
     a = Alternatif.query.get_or_404(id)
     nilai_dict = {str(n.kriteria_id): n.nilai for n in a.nilai}
@@ -130,6 +181,7 @@ def get_alternatif(id):
     })
 
 @app.route('/alternatif/edit/<int:id>', methods=['PUT'])
+@login_required
 def edit_alternatif(id):
     a = Alternatif.query.get_or_404(id)
     data = request.get_json()
@@ -143,6 +195,7 @@ def edit_alternatif(id):
     return jsonify({'success': True})
 
 @app.route('/hitung', methods=['POST'])
+@login_required
 def hitung():
     alternatif_list = Alternatif.query.all()
     kriteria_list = Kriteria.query.all()
@@ -205,12 +258,14 @@ def hitung():
     return jsonify({'success': True, 'hasil': hasil_list})
 
 @app.route('/hasil')
+@login_required
 def hasil():
     hasil = HasilSAW.query.order_by(HasilSAW.ranking).all()
     kriteria = Kriteria.query.all()
     return render_template('hasil.html', hasil=hasil, kriteria=kriteria)
 
 @app.route('/api/dashboard-stats')
+@login_required
 def dashboard_stats():
     return jsonify({
         'total_alternatif': Alternatif.query.count(),
@@ -220,6 +275,7 @@ def dashboard_stats():
     })
 
 @app.route('/api/kriteria-list')
+@login_required
 def kriteria_list():
     data = Kriteria.query.all()
     return jsonify([{
