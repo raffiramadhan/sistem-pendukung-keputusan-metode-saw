@@ -377,3 +377,64 @@ body { font-family: 'DM Sans', 'Segoe UI', system-ui, sans-serif; }
 }
 
 main.ml-64 { display: flex; flex-direction: column; }
+
+/* ── FLOATING LOGOUT BUTTON ── */
+.logout-fab {
+  position: fixed;
+  bottom: -2px;
+  right: -2px;
+  z-index: 99;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  background: #1c1917;
+  border: 1px solid #292524;
+  color: #a8a29e;
+  border-radius: 16px 0 0 0;
+  padding: 14px 14px 10px 14px;
+  text-decoration: none;
+  box-shadow: -4px -4px 20px rgba(0,0,0,0.4);
+  overflow: hidden;
+  max-width: 50px;
+  max-height: 50px;
+
+  transition: max-width 0.4s cubic-bezier(0.34, 1.56, 0.64, 1),
+              max-height 0.4s cubic-bezier(0.34, 1.56, 0.64, 1),
+              background 0.3s ease,
+              border-color 0.3s ease,
+              color 0.3s ease,
+              padding 0.4s ease,
+              gap 0.4s ease,
+              box-shadow 0.3s ease;
+}
+.logout-fab:hover {
+  background: #ef4444;
+  border-color: #ef4444;
+  color: #fff;
+  max-width: 130px;
+  max-height: 60px;
+  padding: 16px 20px 12px 16px;
+  gap: 8px;
+  box-shadow: -6px -6px 24px rgba(239,68,68,0.3);
+}
+.logout-icon {
+  flex-shrink: 0;
+  transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.logout-fab:hover .logout-icon {
+  transform: translateX(2px);
+}
+.logout-label {
+  font-size: 0.85rem;
+  font-weight: 700;
+  font-family: 'Syne', sans-serif;
+  white-space: nowrap;
+  width: 0;
+  opacity: 0;
+  transition: opacity 0.25s ease 0.15s,
+              width 0.4s ease;
+}
+.logout-fab:hover .logout-label {
+  opacity: 1;
+  width: auto;
+}
