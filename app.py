@@ -44,6 +44,7 @@ class Alternatif(db.Model):
     nama = db.Column(db.String(100), nullable=False)
     asal_sekolah = db.Column(db.String(100))
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(WIB))
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(WIB))
     nilai = db.relationship('Nilai', backref='alternatif', cascade='all, delete-orphan')
 
 class Nilai(db.Model):
@@ -59,6 +60,7 @@ class HasilSAW(db.Model):
     skor = db.Column(db.Float, nullable=False)
     ranking = db.Column(db.Integer, nullable=False)
     diterima = db.Column(db.Boolean, default=False)
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(WIB))
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(WIB))
     alternatif = db.relationship('Alternatif')
 
